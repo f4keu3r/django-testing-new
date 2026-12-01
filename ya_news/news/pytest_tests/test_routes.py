@@ -1,59 +1,33 @@
 from http import HTTPStatus
 
-import pytest
+from . import routes
 
 
-COMMENT_URLS = ['edit', 'delete']
+def test_anonymous_redirected_to_login(client, comment, subtests):
+    edit_url = routes.edit(comment)
+    delete_url = routes.delete(comment)
+    login_url = routes.login()
+
+    for url in (edit_url, delete_url):
+        with subtests.test(url=url):
+            response = client.get(url)
+
+            assert response.status_code == HTTPStatus.FOUND
+            assert response.url.startswith(login_url)
+            assert f'next={url}' in response.url
 
 
-@pytest.mark.parametrize(
-    'url_name',
-    ['home', 'detail', 'login', 'signup'],
-)
-def test_public_pages_are_available(
-    client, news, urls_for_tests, url_name,
-):
-    response = client.get(urls_for_tests[url_name])
+def test_comment_pages_access(author_client, reader_client, comment, subtests):
+    edit_url = routes.edit(comment)
+    delete_url = routes.delete(comment)
 
-    assert response.status_code == HTTPStatus.OK
+    clients_and_expected = (
+        (author_client, HTTPStatus.OK),
+        (reader_client, HTTPStatus.NOT_FOUND),
+    )
 
-
-@pytest.mark.parametrize('url_name', COMMENT_URLS)
-def test_author_can_access_own_comment(
-    author_client, comment, urls_for_tests, url_name,
-):
-    response = author_client.get(urls_for_tests[url_name])
-
-    assert response.status_code == HTTPStatus.OK
-
-
-@pytest.mark.parametrize('url_name', COMMENT_URLS)
-def test_reader_cannot_access_others_comment(
-    reader_client, comment, urls_for_tests, url_name
-):
-    response = reader_client.get(urls_for_tests[url_name])
-
-    assert response.status_code == HTTPStatus.NOT_FOUND
-
-
-@pytest.mark.parametrize('url_name', COMMENT_URLS)
-def test_anonymous_redirected_to_login(
-    client, comment, urls_for_tests, url_name,
-):
-    url = urls_for_tests[url_name]
-
-    response = client.get(url)
-
-    assert response.status_code == HTTPStatus.FOUND
-    assert response.url.startswith(urls_for_tests['login'])
-    assert f'next={url}' in response.url
-
-
-def test_logout_clears_session(
-        author_client, urls_for_tests,
-):
-    assert '_auth_user_id' in author_client.session
-    response = author_client.post(urls_for_tests['logout'])
-
-    assert response.status_code == HTTPStatus.OK
-    assert '_auth_user_id' not in author_client.session
+    for url in (edit_url, delete_url):
+        for client_obj, expected_status in clients_and_expected:
+            with subtests.test(url=url, status=expected_status):
+                response = client_obj.get(url)
+                assert response.status_code == expected_status

@@ -2,7 +2,6 @@ from datetime import date, timedelta
 
 import pytest
 from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 
 from news.models import News, Comment
@@ -50,14 +49,12 @@ def news(db):
 def many_news(db):
     today = date.today()
     return News.objects.bulk_create(
-        [
-            News(
-                title=f'{NEWS_TITLE} {index}',
-                text=NEWS_TEXT,
-                date=today - timedelta(days=index),
-            )
-            for index in range(NEWS_ON_PAGE + 1)
-        ]
+        News(
+            title=f'{NEWS_TITLE} {index}',
+            text=NEWS_TEXT,
+            date=today - timedelta(days=index),
+        )
+        for index in range(NEWS_ON_PAGE + 1)
     )
 
 
@@ -72,29 +69,16 @@ def comment(author, news, db):
 
 @pytest.fixture
 def comments_with_dates(author, news, db):
-    result = []
-    for i in range(3):
+    comments = []
+    for index in range(3):
         comment = Comment.objects.create(
             news=news,
             author=author,
-            text=f'Комментарий {i}',
+            text=f'Комментарий {index}',
         )
         Comment.objects.filter(pk=comment.pk).update(
-            created=timezone.now() - timedelta(days=i)
+            created=timezone.now() - timedelta(days=index)
         )
         comment.refresh_from_db()
-        result.append(comment)
-    return result
-
-
-@pytest.fixture
-def urls_for_tests(news, comment):
-    return {
-        'home': reverse('news:home'),
-        'detail': reverse('news:detail', args=[news.pk]),
-        'edit': reverse('news:edit', args=[comment.pk]),
-        'delete': reverse('news:delete', args=[comment.pk]),
-        'login': reverse('users:login'),
-        'logout': reverse('users:logout'),
-        'signup': reverse('users:signup'),
-    }
+        comments.append(comment)
+    return comments
