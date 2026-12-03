@@ -2,16 +2,15 @@ from http import HTTPStatus
 import pytest
 
 from news.forms import CommentForm
-from . import routes
 
 
 NEWS_ON_PAGE = 10
 
 
 def test_news_count_on_home(
-    client, many_news,
+    client, many_news, home_url,
 ):
-    response = client.get(routes.home())
+    response = client.get(home_url)
     assert response.status_code == HTTPStatus.OK
     assert 'object_list' in response.context
 
@@ -20,9 +19,9 @@ def test_news_count_on_home(
 
 
 def test_news_sorted_newest_first(
-    client, many_news,
+    client, many_news, home_url,
 ):
-    response = client.get(routes.home())
+    response = client.get(home_url)
     assert 'object_list' in response.context
     news_list = response.context['object_list']
 
@@ -36,9 +35,9 @@ def test_news_sorted_newest_first(
 
 
 def test_comments_sorted_oldest_first(
-    client, news, comments_with_dates,
+    client, news, comments_with_dates, detail_url,
 ):
-    response = client.get(routes.detail(news))
+    response = client.get(detail_url)
     assert response.status_code == HTTPStatus.OK
     assert 'object' in response.context
 
@@ -48,35 +47,36 @@ def test_comments_sorted_oldest_first(
 
 
 def test_anonymous_has_no_comment_form(
-    client, news,
+    client, news, detail_url,
 ):
-    response = client.get(routes.detail(news))
+    response = client.get(detail_url)
     assert 'form' not in response.context
 
 
 def test_authorized_has_comment_form(
-    author_client, news,
+    author_client, news, detail_url,
 ):
-    response = author_client.get(routes.detail(news))
+    response = author_client.get(detail_url)
     assert 'form' in response.context
     assert isinstance(response.context['form'], CommentForm)
 
 
 @pytest.mark.parametrize(
-    'url_builder',
-    (routes.home, routes.login, routes.signup),
+    'url_fixture',
+    ('home_url', 'login_url', 'signup_url'),
 )
 def test_public_pages_are_available(
-    client, db, url_builder,
+    client, db, request, url_fixture,
 ):
-    response = client.get(url_builder())
+    url = request.getfixturevalue(url_fixture)
+    response = client.get(url)
 
     assert response.status_code == HTTPStatus.OK
 
 
 def test_news_detail_is_available(
-    client, news,
+    client, news, detail_url,
 ):
-    response = client.get(routes.detail(news))
+    response = client.get(detail_url)
 
     assert response.status_code == HTTPStatus.OK
